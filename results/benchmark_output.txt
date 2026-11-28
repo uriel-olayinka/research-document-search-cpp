@@ -1,0 +1,11 @@
+Loaded 50000 papers from data/sample_50000.txt
+10 queries; indexed repeats 200, linear repeats 3, build repeats 3
+
+Papers  Build ms    Index KB   Indexed ms/q  Linear ms/q  Speedup   Postings read  Words examined Identical
+1000    2.53        333        0.1011        1.88         19        692.0          33882          yes
+5000    11.71       1413       0.5316        9.43         18        3490.5         170440         yes
+10000   22.65       2821       0.9925        19.06        19        6959.6         340046         yes
+50000   115.38      17413      5.2178        94.76        18        34773.1        1700193        yes
+
+Checksum (ignore, keeps the compiler from skipping searches): 70563409
+Saved results to results/benchmark.csv
