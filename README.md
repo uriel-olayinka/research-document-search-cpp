@@ -84,3 +84,37 @@ The following tests were run through the program's menu. Actual results matched 
 Expected results were determined by inspecting the test files and applying the documented loading and search behavior. For the `graph` query, the term appears three times in P002 and once each in P001 and P009. It occurs in three papers total, so its IDF for this ten-paper dataset is `ln(10/3) ≈ 1.2040`; multiplying by term frequency gives P002 ≈ 3.6119 and P001/P009 ≈ 1.2040 each. `data/malformed.txt` contains three valid records and five invalid nonempty lines, while `data/empty.txt` contains no records. Other search expectations were based on whether query terms occur in the loaded records and the program's 10-result display limit.
 
 One design issue checked was how an empty search query behaves: it returns zero results without a separate explanation in the interface. The test confirmed this behavior, and it is documented in the boundary case above. No unresolved failures were observed in the cases tested.
+
+## Algorithm comparison (benchmark)
+
+The benchmark runs the indexed search and the linear-scan search on the same 10 queries at 1,000, 5,000, 10,000, and 50,000 papers. Before timing, it checks that both return identical results (same papers, order, and scores). It reports index build time, approximate index memory, average milliseconds per query, postings read by the indexed search, and words examined by the linear search.
+
+### Reproducing the results
+
+1. Generate the 50,000-paper file (not stored in the repo because of its size). The generator uses a fixed seed, so the first 5,000 papers are identical to `data/sample_5000.txt`:
+   ```bash
+   g++ -std=c++17 -O2 tools/generate_data.cpp -o generate_data
+   ./generate_data 50000 data/sample_50000.txt
+   ```
+2. Build and run the benchmark (takes under a minute):
+   ```bash
+   mkdir -p results
+   g++ -std=c++17 -Wall -Wextra -O2 -Isrc src/index.cpp src/loader.cpp src/linear.cpp tools/benchmark.cpp -o benchmark
+   ./benchmark data/sample_50000.txt | tee results/benchmark_output.txt
+   ```
+   Results are saved to `results/benchmark.csv`.
+
+Each size uses the first N papers of the 50,000-paper file. Indexed search is repeated 200 times per query and linear search 3 times, and the average time per query is reported. Index build is repeated 3 times.
+
+### Our results
+
+Measured on Apple M1, 16 GB RAM, Apple clang version 17.0.0, `-O2`:
+
+| Papers | Build (ms) | Index (KB) | Indexed (ms/query) | Linear (ms/query) | Speedup | Identical |
+|---|---|---|---|---|---|---|
+| 1,000 | 2.53 | 333 | 0.1011 | 1.88 | 19× | yes |
+| 5,000 | 11.71 | 1,413 | 0.5316 | 9.43 | 18× | yes |
+| 10,000 | 22.65 | 2,821 | 0.9925 | 19.06 | 19× | yes |
+| 50,000 | 115.38 | 17,413 | 5.2178 | 94.76 | 18× | yes |
+
+Timings vary between machines and runs; the trends (both grow linearly with the number of papers, and the indexed search is about 18–19× faster on this data) should hold.
