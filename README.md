@@ -112,9 +112,11 @@ Measured on Apple M1, 16 GB RAM, Apple clang version 17.0.0, `-O2`:
 
 | Papers | Build (ms) | Index (KB) | Indexed (ms/query) | Linear (ms/query) | Speedup | Identical |
 |---|---|---|---|---|---|---|
-| 1,000 | 2.53 | 333 | 0.1011 | 1.88 | 19× | yes |
-| 5,000 | 11.71 | 1,413 | 0.5316 | 9.43 | 18× | yes |
-| 10,000 | 22.65 | 2,821 | 0.9925 | 19.06 | 19× | yes |
-| 50,000 | 115.38 | 17,413 | 5.2178 | 94.76 | 18× | yes |
+| 1,000 | 2.31 | 333 | 0.0997 | 1.86 | 19× | yes |
+| 5,000 | 11.40 | 1,413 | 0.4927 | 9.37 | 19× | yes |
+| 10,000 | 22.78 | 2,821 | 0.9807 | 18.58 | 19× | yes |
+| 50,000 | 114.26 | 17,413 | 5.1524 | 95.09 | 18× | yes |
+
+A per-query breakdown at 50,000 papers is saved to `results/per_query.csv`.
 
 Timings vary between machines and runs; the trends (both grow linearly with the number of papers, and the indexed search is about 18–19× faster on this data) should hold.

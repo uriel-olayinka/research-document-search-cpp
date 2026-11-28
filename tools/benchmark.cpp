@@ -65,6 +65,53 @@ double msBetween(std::chrono::steady_clock::time_point a, std::chrono::steady_cl
     return std::chrono::duration<double, std::milli>(b - a).count();
 }
 
+// Times each query on its own at one dataset size, prints a table, and saves a per-query CSV
+void perQueryBreakdown(const std::vector<Paper>& papers, const std::vector<std::string>& queries,
+                       int indexedRepeats, int linearRepeats, const std::string& csvFile, long long& checksum) {
+    std::ofstream csv(csvFile);
+    if (!csv) {
+        std::cerr << "Error: could not write " << csvFile << "\n";
+        return;
+    }
+    int n = (int)papers.size();
+    HashTable table;
+    initTable(table, 16);
+    buildIndex(papers, table);
+
+    csv << "query,results,postings_read,indexed_ms,linear_ms,speedup\n";
+    std::cout << "\nPer-query breakdown at " << n << " papers\n";
+    std::cout << std::left << std::setw(37) << "Query" << std::setw(9) << "Results" << std::setw(15) << "Postings read"
+              << std::setw(13) << "Indexed ms" << std::setw(12) << "Linear ms" << "Speedup\n";
+
+    for (const std::string& q : queries) {
+        int results = (int)search(q, table, n).size();
+        long long postings = postingsVisited(table, q);
+
+        auto i0 = std::chrono::steady_clock::now();
+        for (int r = 0; r < indexedRepeats; r++) {
+            checksum += (long long)search(q, table, n).size();
+        }
+        auto i1 = std::chrono::steady_clock::now();
+        double indexedMs = msBetween(i0, i1) / indexedRepeats;
+
+        auto l0 = std::chrono::steady_clock::now();
+        for (int r = 0; r < linearRepeats; r++) {
+            checksum += (long long)linearSearch(q, papers).size();
+        }
+        auto l1 = std::chrono::steady_clock::now();
+        double linearMs = msBetween(l0, l1) / linearRepeats;
+
+        double speedup = linearMs / indexedMs;
+        std::cout << std::setw(37) << ("\"" + q + "\"") << std::setw(9) << results << std::setw(15) << postings
+                  << std::setprecision(4) << std::setw(13) << indexedMs
+                  << std::setprecision(2) << std::setw(12) << linearMs
+                  << std::setprecision(0) << speedup << "x\n";
+        csv << "\"" << q << "\"," << results << "," << postings << "," << indexedMs << ","
+            << linearMs << "," << speedup << "\n";
+    }
+    freeTable(table);
+}
+
 // Runs and times both searches at several dataset sizes, prints a table, and saves a CSV file
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -177,6 +224,8 @@ int main(int argc, char* argv[]) {
         freeTable(table);
     }
 
+    perQueryBreakdown(all, queries, indexedRepeats, linearRepeats, "results/per_query.csv", checksum);
+    
     std::cout << "\nChecksum (ignore, keeps the compiler from skipping searches): " << checksum << "\n";
     std::cout << "Saved results to " << csvFile << "\n";
     return 0;

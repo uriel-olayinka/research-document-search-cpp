@@ -1,0 +1,11 @@
+query,results,postings_read,indexed_ms,linear_ms,speedup
+"graph",16609,16609,2.8351,89.7271,31.6487
+"neural network",27399,32881,5.26676,95.3249,18.0994
+"hash table collision",34857,49241,7.1268,103.706,14.5515
+"shortest path",27687,33121,5.3539,96.947,18.1077
+"dynamic programming",27526,33016,5.28608,93.0947,17.6113
+"data",16551,16551,2.82655,88.9886,31.4831
+"quantum",0,0,0.0346685,81.1813,2341.64
+"sort merge quick heap",39880,65780,8.63644,109.196,12.6437
+"the method",38062,51247,7.80658,99.3626,12.7281
+"cluster classification regression",34780,49285,7.14746,100.047,13.9975
