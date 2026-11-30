@@ -79,3 +79,5 @@ test_linear
 benchmark
 test_saveload
 tmp_index_*.txt
+time_saveload
+*.idx
