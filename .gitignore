@@ -77,3 +77,5 @@ test_search
 generate_data
 test_linear
 benchmark
+test_saveload
+tmp_index_*.txt

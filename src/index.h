@@ -60,4 +60,13 @@ void mergeSortResults(std::vector<Result>& results);
 // Tokenizes the query, scores matching papers, and returns them ranked
 std::vector<Result> search(const std::string& query, const HashTable& table, int totalPapers);
 
+// Computes a number that identifies the loaded papers, used to check a saved index matches them
+unsigned long papersFingerprint(const std::vector<Paper>& papers);
+
+// Writes the index to a text file; returns false if the file cannot be written
+bool saveIndex(const HashTable& table, const std::vector<Paper>& papers, const std::string& filename);
+
+// Reads a saved index into the table; returns false and leaves the table unchanged if the file is missing, corrupted, or saved for different papers
+bool loadIndex(HashTable& table, const std::vector<Paper>& papers, const std::string& filename);
+
 #endif
