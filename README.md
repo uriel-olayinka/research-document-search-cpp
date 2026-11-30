@@ -43,12 +43,12 @@ Completed:
 - Benchmark comparing both searches at four dataset sizes (`tools/benchmark.cpp`, results in `results/`)
 - Command-line menu: load a file, search, list loaded papers
 - Sample data, a synthetic data generator, and unit tests
+- Menu option to choose between the indexed and linear search
 
 In progress:
 - AND queries (return only papers containing every query word)
 - Trie-based autocomplete
 - Saving and loading the index to a file
-- Menu option to choose between the indexed and linear search
 
 ## Known Limitations
 
