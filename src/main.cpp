@@ -1,5 +1,6 @@
 #include "common.h"
 #include "index.h"
+#include "linear.h"
 
 #include <algorithm>
 #include <iomanip>
@@ -7,6 +8,7 @@
 #include <limits>
 #include <string>
 #include <vector>
+#include <chrono>
 
 namespace {
 
@@ -18,6 +20,7 @@ void printMenu() {
               << "1. Load papers from file\n"
               << "2. Search papers by keyword\n"
               << "3. List loaded papers\n"
+              << "4. Search papers by keyword (linear scan, no index)\n"
               << "0. Exit\n"
               << "Select an option: ";
 }
@@ -27,6 +30,23 @@ void rebuildIndex(HashTable& table, const std::vector<Paper>& papers) {
     freeTable(table);
     initTable(table, kInitialBuckets);
     buildIndex(papers, table);
+}
+
+// Prints how many results were found, how long the search took, and the top results
+void printResults(const std::vector<Result>& results, const std::vector<Paper>& papers, double ms) {
+    std::cout << "Found " << results.size() << " result(s) in "
+              << std::fixed << std::setprecision(3) << ms << " ms";
+    if (results.size() > kMaxResults) {
+        std::cout << " (showing top " << kMaxResults << ")";
+    }
+    std::cout << ":\n";
+    for (size_t i = 0; i < results.size() && i < kMaxResults; ++i) {
+        const Paper& paper = papers[results[i].paper];
+        std::cout << "Score: " << std::setprecision(4) << results[i].score
+                  << " | ID: " << paper.id
+                  << " | Title: " << paper.title
+                  << " | Category: " << paper.category << '\n';
+    }
 }
 
 }  // namespace
@@ -81,25 +101,25 @@ int main() {
             std::cout << "Enter search query: ";
             if (!std::getline(std::cin, query)) break;
 
+            auto start = std::chrono::steady_clock::now();
             const auto results = search(query, table, static_cast<int>(papers.size()));
-            std::cout << "Found " << results.size() << " result(s)";
-            if (results.size() > kMaxResults) {
-                std::cout << " (showing top " << kMaxResults << ")";
-            }
-            std::cout << ":\n";
-            for (size_t i = 0; i < results.size() && i < kMaxResults; ++i) {
-                const Paper& paper = papers[results[i].paper];
-                std::cout << "Score: " << std::fixed << std::setprecision(4) << results[i].score
-                          << " | ID: " << paper.id
-                          << " | Title: " << paper.title
-                          << " | Category: " << paper.category << '\n';
-            }
+            auto end = std::chrono::steady_clock::now();
+            printResults(results, papers, std::chrono::duration<double, std::milli>(end - start).count());
         } else if (choice == 3) {
             std::cout << "Total loaded papers: " << papers.size() << '\n';
             for (const Paper& paper : papers) {
                 std::cout << "[" << paper.id << "] " << paper.title
                           << " (" << paper.category << ")\n";
             }
+        } else if (choice == 4) {
+            std::string query;
+            std::cout << "Enter search query: ";
+            if (!std::getline(std::cin, query)) break;
+
+            auto start = std::chrono::steady_clock::now();
+            const auto results = linearSearch(query, papers);
+            auto end = std::chrono::steady_clock::now();
+            printResults(results, papers, std::chrono::duration<double, std::milli>(end - start).count());
         } else {
             std::cout << "Unknown option. Try again.\n";
         }
