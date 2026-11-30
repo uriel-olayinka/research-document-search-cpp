@@ -14,9 +14,32 @@ id|title|abstract|category
 
 A line is skipped and counted as a bad line if it does not have exactly four fields or has an empty ID or title. A trailing `|` with an empty category (for example, `id|title|abstract|`) also counts as a bad line. Empty lines are ignored.
 
-The course dataset has not been provided yet, so `data/` contains synthetic sample files.
+### Dataset
+
+All data is synthetic and was created by the team with `tools/generate_data.cpp` (fixed seed 42), because the course dataset was not provided. No third-party data or licenses apply. Each paper has a 3–5 word title and a 20–40 word abstract drawn from a 74-word vocabulary (60 computer-science terms and 14 common filler words), about 34 words per paper on average.
+
+| File | Papers | Purpose |
+|---|---|---|
+| `data/sample_small.txt` | 10 | Hand-checkable results |
+| `data/malformed.txt` | 3 valid, 5 invalid lines | Loader error handling |
+| `data/empty.txt` | 0 | Empty input |
+| `data/sample_5000.txt` | 5,000 | Default data and larger tests |
+| `data/sample_50000.txt` | 50,000 | Benchmark (generate with `make data`) |
 
 ## Build
+
+### Using make (macOS / Linux)
+
+```bash
+make            # build ./searchengine
+make test       # build and run all unit tests
+make tools      # build the benchmark and data tools
+make data       # generate data/sample_50000.txt
+make bench      # regenerate every file in results/
+make clean      # remove compiled files
+```
+
+If `make` is not available (for example on Windows), use the g++ commands below.
 
 Run from the project root. On macOS or Linux:
 
@@ -101,6 +124,19 @@ The following tests were run through the program's menu. Actual results matched 
 Expected results were determined by inspecting the test files and applying the documented loading and search behavior. For the `graph` query, the term appears three times in P002 and once each in P001 and P009. It occurs in three papers total, so its IDF for this ten-paper dataset is `ln(10/3) ≈ 1.2040`; multiplying by term frequency gives P002 ≈ 3.6119 and P001/P009 ≈ 1.2040 each. `data/malformed.txt` contains three valid records and five invalid nonempty lines, while `data/empty.txt` contains no records. Other search expectations were based on whether query terms occur in the loaded records and the program's 10-result display limit.
 
 One design issue checked was how an empty search query behaves: it returns zero results without a separate explanation in the interface. The test confirmed this behavior, and it is documented in the boundary case above. No unresolved failures were observed in the cases tested.
+
+## Complexity
+
+N = number of papers, T = total words in all titles and abstracts, V = distinct words, q = distinct query words, P = total length of the query words' posting lists, r = number of matching papers. Word length is assumed to be bounded.
+
+| Operation | Time | Extra space |
+|---|---|---|
+| Hash table insert / lookup | Θ(1) average, Θ(V) worst | — |
+| Build index (`buildIndex`) | Θ(T) average | Θ(V + T) for the index |
+| Indexed search (`search`) | Θ(N + P + r log r) | Θ(N + r) |
+| Linear-scan search (`linearSearch`) | Θ(q·T + r log r) | Θ(q·r) |
+| Merge sort of results | Θ(r log r) | Θ(r) |
+| Save / load index | Θ(V + T) | Θ(V + T) |
 
 ## Algorithm comparison (benchmark)
 
