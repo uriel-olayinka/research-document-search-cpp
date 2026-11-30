@@ -67,9 +67,13 @@ vcpkg_installed/
 Testing/
 .cache/
 
+# Big data files
+data/sample_50000.txt
+
 test_hash
 searchengine
 test_index
 test_search
 generate_data
 test_linear
+benchmark

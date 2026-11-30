@@ -1,0 +1,24 @@
+Loaded 50000 papers from data/sample_50000.txt
+10 queries; indexed repeats 200, linear repeats 3, build repeats 3
+
+Papers  Build ms    Index KB   Indexed ms/q  Linear ms/q  Speedup   Postings read  Words examined Identical
+1000    2.31        333        0.0997        1.86         19        692.0          33882          yes
+5000    11.40       1413       0.4927        9.37         19        3490.5         170440         yes
+10000   22.78       2821       0.9807        18.58        19        6959.6         340046         yes
+50000   114.26      17413      5.1524        95.09        18        34773.1        1700193        yes
+
+Per-query breakdown at 50000 papers
+Query                                Results  Postings read  Indexed ms   Linear ms   Speedup
+"graph"                              16609    16609          2.8351       89.73       32x
+"neural network"                     27399    32881          5.2668       95.32       18x
+"hash table collision"               34857    49241          7.1268       103.71      15x
+"shortest path"                      27687    33121          5.3539       96.95       18x
+"dynamic programming"                27526    33016          5.2861       93.09       18x
+"data"                               16551    16551          2.8266       88.99       31x
+"quantum"                            0        0              0.0347       81.18       2342x
+"sort merge quick heap"              39880    65780          8.6364       109.20      13x
+"the method"                         38062    51247          7.8066       99.36       13x
+"cluster classification regression"  34780    49285          7.1475       100.05      14x
+
+Checksum (ignore, keeps the compiler from skipping searches): 124023662
+Saved results to results/benchmark.csv

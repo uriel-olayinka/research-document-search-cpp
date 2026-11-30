@@ -36,7 +36,19 @@ The program loads `data/sample_5000.txt` on start. Use menu option 1 to load ano
 
 ## Current Progress
 
-The program loads pipe-delimited paper records, builds an inverted index, and searches and ranks matches using TF-IDF. The command-line menu supports loading a file, listing loaded papers, and searching. The index is rebuilt at startup and whenever a new file is loaded. Sample data and tests for the loader, hash table, index, and search are included.
+Completed:
+- Loading pipe-delimited paper records, with bad-line detection and counting
+- Hash-table inverted index and TF-IDF ranked search (`src/index.cpp`)
+- Linear-scan search that uses no index and returns identical results (`src/linear.cpp`)
+- Benchmark comparing both searches at four dataset sizes (`tools/benchmark.cpp`, results in `results/`)
+- Command-line menu: load a file, search, list loaded papers
+- Sample data, a synthetic data generator, and unit tests
+
+In progress:
+- AND queries (return only papers containing every query word)
+- Trie-based autocomplete
+- Saving and loading the index to a file
+- Menu option to choose between the indexed and linear search
 
 ## Known Limitations
 
@@ -46,27 +58,30 @@ The program loads pipe-delimited paper records, builds an inverted index, and se
 - The included paper records are synthetic because the course dataset has not been provided.
 - The index is rebuilt each time the program runs; it is not saved to disk.
 - Input fields cannot contain an escaped `|` character.
+- The benchmark always writes its per-query table to `results/per_query.csv`, so running it on another data file overwrites the saved results (restore them with `git checkout -- results/`).
 
 ## Testing
 
 ### Unit tests
 
-Three test programs in `tests/` check the core functions directly. Each prints `PASS` or `FAIL` for every check. Run from the project root.
+Four test programs in `tests/` check the core functions directly. Each prints `PASS` or `FAIL` for every check. Run from the project root.
 
 On macOS or Linux:
 
 ```bash
-g++ -std=c++17 -Wall -Isrc src/index.cpp tests/test_hash.cpp -o test_hash
+g++ -std=c++17 -Wall -Isrc src/index.cpp src/loader.cpp tests/test_hash.cpp -o test_hash
 ./test_hash
 g++ -std=c++17 -Wall -Isrc src/index.cpp src/loader.cpp tests/test_index.cpp -o test_index
 ./test_index
 g++ -std=c++17 -Wall -Isrc src/index.cpp src/loader.cpp tests/test_search.cpp -o test_search
 ./test_search
+g++ -std=c++17 -Wall -Isrc src/index.cpp src/loader.cpp src/linear.cpp tests/test_linear.cpp -o test_linear
+./test_linear
 ```
 
 On Windows PowerShell, use the same commands with `.exe` output names (for example `-o test_hash.exe`, then `.\test_hash.exe`).
 
-Expected: 7 checks pass in `test_hash`, 10 in `test_index`, and 9 in `test_search`.
+Expected: 7 checks pass in `test_hash`, 10 in `test_index`, 9 in `test_search`, and 22 in `test_linear` (which checks that the indexed and linear searches return identical results).
 
 ### Menu tests
 
@@ -84,3 +99,47 @@ The following tests were run through the program's menu. Actual results matched 
 Expected results were determined by inspecting the test files and applying the documented loading and search behavior. For the `graph` query, the term appears three times in P002 and once each in P001 and P009. It occurs in three papers total, so its IDF for this ten-paper dataset is `ln(10/3) ≈ 1.2040`; multiplying by term frequency gives P002 ≈ 3.6119 and P001/P009 ≈ 1.2040 each. `data/malformed.txt` contains three valid records and five invalid nonempty lines, while `data/empty.txt` contains no records. Other search expectations were based on whether query terms occur in the loaded records and the program's 10-result display limit.
 
 One design issue checked was how an empty search query behaves: it returns zero results without a separate explanation in the interface. The test confirmed this behavior, and it is documented in the boundary case above. No unresolved failures were observed in the cases tested.
+
+## Algorithm comparison (benchmark)
+
+The benchmark runs the indexed search and the linear-scan search on the same 10 queries at 1,000, 5,000, 10,000, and 50,000 papers. Before timing, it checks that both return identical results (same papers, order, and scores). It reports index build time, approximate index memory, average milliseconds per query, postings read by the indexed search, and words examined by the linear search.
+
+### Reproducing the results
+
+1. Generate the 50,000-paper file (not stored in the repo because of its size). The generator uses a fixed seed, so the first 5,000 papers are identical to `data/sample_5000.txt`:
+   ```bash
+   g++ -std=c++17 -O2 tools/generate_data.cpp -o generate_data
+   ./generate_data 50000 data/sample_50000.txt
+   ```
+2. Build and run the benchmark (takes under a minute):
+   ```bash
+   mkdir -p results
+   g++ -std=c++17 -Wall -Wextra -O2 -Isrc src/index.cpp src/loader.cpp src/linear.cpp tools/benchmark.cpp -o benchmark
+   ./benchmark data/sample_50000.txt | tee results/benchmark_output.txt
+   ```
+   Results are saved to `results/benchmark.csv`.
+
+Each size uses the first N papers of the 50,000-paper file. Indexed search is repeated 200 times per query and linear search 3 times, and the average time per query is reported. Index build is repeated 3 times.
+
+### Our results
+
+Measured on Apple M1, 16 GB RAM, Apple clang version 17.0.0, `-O2`:
+
+| Papers | Build (ms) | Index (KB) | Indexed (ms/query) | Linear (ms/query) | Speedup | Identical |
+|---|---|---|---|---|---|---|
+| 1,000 | 2.31 | 333 | 0.0997 | 1.86 | 19× | yes |
+| 5,000 | 11.40 | 1,413 | 0.4927 | 9.37 | 19× | yes |
+| 10,000 | 22.78 | 2,821 | 0.9807 | 18.58 | 19× | yes |
+| 50,000 | 114.26 | 17,413 | 5.1524 | 95.09 | 18× | yes |
+
+A per-query breakdown at 50,000 papers is saved to `results/per_query.csv`.
+
+Timings vary between machines and runs; the trends (both grow linearly with the number of papers, and the indexed search is about 18–19× faster on this data) should hold.
+
+## External Resources and Acknowledgments
+
+- djb2 string hash function by Daniel J. Bernstein, used in `hashWord`.
+- TF-IDF weighting as described in C. D. Manning, P. Raghavan, and H. Schütze, *Introduction to Information Retrieval*, Cambridge University Press, 2008, Chapter 6.
+- C++ Standard Library only; no external libraries. The hash table and merge sort are implemented by hand.
+- All data is synthetic, created with `tools/generate_data.cpp`.
+- AI assistance was used during development; each team member's report documents how it was used and checked.
