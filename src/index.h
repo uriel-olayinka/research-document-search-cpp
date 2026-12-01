@@ -87,7 +87,8 @@ std::vector<Result> search(const std::string& query, const HashTable& table, int
 // Returns papers containing every distinct query term, ranked by their combined TF-IDF score.
 std::vector<Result> searchAnd(const std::string& query, const HashTable& table, int totalPapers);
 
-// Computes a number identifying the loaded papers, used to check that a saved index matches them.unsigned long papersFingerprint(const std::vector<Paper>& papers);
+// Computes a number identifying the loaded papers, used to check that a saved index matches them.
+unsigned long papersFingerprint(const std::vector<Paper>& papers);
 
 // Writes the index to a text file.
 // Params: table, papers it was built from, file path. Returns: false if the file cannot be written. Time: Θ(V + T).
