@@ -1,4 +1,5 @@
 #include "index.h"
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 
@@ -198,6 +199,53 @@ void mergeSortResults(std::vector<Result>& results) {
 std::vector<Result> search(const std::string& query, const HashTable& table, int totalPapers) {
     std::vector<std::string> words = tokenize(query);
     std::vector<Result> results = scorePapers(table, words, totalPapers);
+    mergeSortResults(results);
+    return results;
+}
+
+// Returns only papers whose posting lists contain every distinct query word
+std::vector<Result> searchAnd(const std::string& query, const HashTable& table, int totalPapers) {
+    std::vector<std::string> words;
+    for (const std::string& word : tokenize(query)) {
+        if (std::find(words.begin(), words.end(), word) == words.end()) {
+            words.push_back(word);
+        }
+    }
+
+    std::vector<Result> results;
+    if (words.empty() || totalPapers <= 0) {
+        return results;
+    }
+
+    std::vector<const std::vector<Posting>*> postingLists;
+    postingLists.reserve(words.size());
+    for (const std::string& word : words) {
+        const std::vector<Posting>* postings = lookupTerm(table, word);
+        if (postings == nullptr || postings->empty()) {
+            return results;
+        }
+        postingLists.push_back(postings);
+    }
+
+    for (const Posting& candidate : *postingLists.front()) {
+        double score = 0.0;
+        bool matchesEveryWord = true;
+        for (size_t i = 0; i < postingLists.size(); ++i) {
+            const auto& postings = *postingLists[i];
+            const auto found = std::lower_bound(
+                postings.begin(), postings.end(), candidate.paper,
+                [](const Posting& posting, int paper) { return posting.paper < paper; });
+            if (found == postings.end() || found->paper != candidate.paper) {
+                matchesEveryWord = false;
+                break;
+            }
+            score += found->count * computeIDF(table, words[i], totalPapers);
+        }
+        if (matchesEveryWord) {
+            results.push_back({candidate.paper, score});
+        }
+    }
+
     mergeSortResults(results);
     return results;
 }

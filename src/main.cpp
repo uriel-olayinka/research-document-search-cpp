@@ -1,6 +1,7 @@
 #include "common.h"
 #include "index.h"
 #include "linear.h"
+#include "trie.h"
 
 #include <algorithm>
 #include <iomanip>
@@ -21,6 +22,8 @@ void printMenu() {
               << "2. Search papers by keyword\n"
               << "3. List loaded papers\n"
               << "4. Search papers by keyword (linear scan, no index)\n"
+              << "5. Search papers containing all query words (AND)\n"
+              << "6. Autocomplete a word prefix\n"
               << "7. Save index to file\n"
               << "8. Load saved index from file\n"
               << "0. Exit\n"
@@ -32,6 +35,15 @@ void rebuildIndex(HashTable& table, const std::vector<Paper>& papers) {
     freeTable(table);
     initTable(table, kInitialBuckets);
     buildIndex(papers, table);
+}
+
+void rebuildTrie(Trie& trie, const std::vector<Paper>& papers) {
+    trie = Trie{};
+    for (const Paper& paper : papers) {
+        for (const std::string& word : tokenize(paper.title + " " + paper.abstractText)) {
+            trie.insert(word);
+        }
+    }
 }
 
 // Prints how many results were found, how long the search took, and the top results
@@ -59,10 +71,12 @@ int main() {
 
     HashTable table{};
     initTable(table, kInitialBuckets);
+    Trie trie;
 
     const std::string defaultFile = "data/sample_5000.txt";
     if (loadPapers(defaultFile, papers, badLines)) {
         rebuildIndex(table, papers);
+        rebuildTrie(trie, papers);
         std::cout << "Loaded " << papers.size() << " papers from " << defaultFile
                   << " (skipped bad lines: " << badLines << ").\n";
     } else {
@@ -93,6 +107,7 @@ int main() {
             if (loadPapers(path, papers, currentBad)) {
                 badLines = currentBad;
                 rebuildIndex(table, papers);
+                rebuildTrie(trie, papers);
                 std::cout << "Loaded " << papers.size() << " papers "
                           << "(skipped bad lines: " << badLines << ").\n";
             } else {
@@ -122,6 +137,33 @@ int main() {
             const auto results = linearSearch(query, papers);
             auto end = std::chrono::steady_clock::now();
             printResults(results, papers, std::chrono::duration<double, std::milli>(end - start).count());
+        } else if (choice == 5) {
+            std::string query;
+            std::cout << "Enter AND search query: ";
+            if (!std::getline(std::cin, query)) break;
+
+            auto start = std::chrono::steady_clock::now();
+            const auto results = searchAnd(query, table, static_cast<int>(papers.size()));
+            auto end = std::chrono::steady_clock::now();
+            printResults(results, papers, std::chrono::duration<double, std::milli>(end - start).count());
+        } else if (choice == 6) {
+            std::string prefix;
+            std::cout << "Enter autocomplete prefix: ";
+            if (!std::getline(std::cin, prefix)) break;
+
+            if (tokenize(prefix).empty()) {
+                std::cout << "Please enter a prefix.\n";
+                continue;
+            }
+            const std::vector<std::string> suggestions = trie.autocomplete(prefix);
+            if (suggestions.empty()) {
+                std::cout << "No suggestions found.\n";
+            } else {
+                std::cout << "Suggestions:\n";
+                for (const std::string& suggestion : suggestions) {
+                    std::cout << "- " << suggestion << '\n';
+                }
+            }
         } else if (choice == 7) {
             std::string path;
             std::cout << "Enter file path to save the index (e.g., data/sample_5000.idx): ";

@@ -55,7 +55,7 @@ g++ -std=c++17 -O2 .\src\*.cpp -o .\searchengine.exe
 .\searchengine.exe
 ```
 
-The program loads `data/sample_5000.txt` on start. Use menu option 1 to load another file, such as `data/sample_small.txt`. Search displays up to the top 10 ranked results.
+The program loads `data/sample_5000.txt` on start. Use menu option 1 to load another file, such as `data/sample_small.txt`. Option 2 searches with OR matching, option 4 runs the linear OR search, option 5 requires all query terms (AND), and option 6 suggests vocabulary words for a prefix. Ranked searches display up to the top 10 results.
 
 ## Current Progress
 
@@ -66,17 +66,13 @@ Completed:
 - Benchmark comparing both searches at four dataset sizes (`tools/benchmark.cpp`, results in `results/`)
 - Command-line menu: load a file, search, list loaded papers
 - Sample data, a synthetic data generator, and unit tests
-- Menu option to choose between the indexed and linear search
-- Saving and loading the index to a file
-
-In progress:
-- AND queries (return only papers containing every query word)
-- Trie-based autocomplete
+- Menu options for indexed OR search, linear OR search, AND search, autocomplete, and saving/loading the index
+- Trie-based prefix autocomplete built from the currently loaded papers
 
 ## Known Limitations
 
 - Search does not use stemming, so words such as `graph` and `graphs` are treated as different terms.
-- Multi-word queries use OR matching: a paper is returned if it matches at least one query term.
+- The regular indexed and linear-search modes use OR matching; use the separate AND mode to require every query term.
 - Stop words are not removed from documents or queries.
 - The included paper records are synthetic because the course dataset has not been provided.
 - The index is rebuilt whenever a data file is loaded, unless a saved index is loaded with menu option 8. Saved indexes are text files and are only accepted for the exact papers they were saved with.
