@@ -4,9 +4,9 @@
 
 // Turns a word into large number used to pick its bucket
 unsigned long hashWord(const std::string& word) {
-    unsigned long h = 5381;
+    unsigned long h = kHashSeed;
     for (char c : word) {
-        h = h * 33 + static_cast<unsigned char>(c);
+        h = h * kHashMultiplier + static_cast<unsigned char>(c);
     }
     return h;
 }
@@ -45,7 +45,7 @@ void resizeTable(HashTable& table) {
 
 // Adds one occurrence of a word in a paper, creating or updating its posting list
 void insertTerm(HashTable& table, const std::string& word, int paper) {
-    if (static_cast<double>(table.size) / table.bucketCount > 0.75) {
+    if (static_cast<double>(table.size) / table.bucketCount > kMaxLoadFactor) {
         resizeTable(table);
     }
     int b = static_cast<int>(hashWord(word) % table.bucketCount);
@@ -204,19 +204,19 @@ std::vector<Result> search(const std::string& query, const HashTable& table, int
 
 // Computes a number that identifies the loaded papers, used to check a saved index matches them
 unsigned long papersFingerprint(const std::vector<Paper>& papers) {
-    unsigned long h = 5381;
+    unsigned long h = kHashSeed;
     for (const Paper& p : papers) {
         for (char c : p.id) {
-            h = h * 33 + static_cast<unsigned char>(c);
+            h = h * kHashMultiplier + static_cast<unsigned char>(c);
         }
-        h = h * 33 + '\n';
+        h = h * kHashMultiplier + '\n';
     }
     return h;
 }
 
 // Adds a word with its whole posting list to the table in one step
 static void addEntry(HashTable& table, const std::string& word, const std::vector<Posting>& postings) {
-    if (static_cast<double>(table.size) / table.bucketCount > 0.75) {
+    if (static_cast<double>(table.size) / table.bucketCount > kMaxLoadFactor) {
         resizeTable(table);
     }
     int b = static_cast<int>(hashWord(word) % table.bucketCount);
@@ -269,7 +269,7 @@ bool loadIndex(HashTable& table, const std::vector<Paper>& papers, const std::st
     }
 
     HashTable temp;
-    initTable(temp, 16);
+    initTable(temp, kDefaultBuckets);
     bool ok = true;
     for (long long w = 0; w < wordCount && ok; w++) {
         std::string word;
