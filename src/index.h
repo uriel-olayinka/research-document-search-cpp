@@ -84,8 +84,10 @@ void mergeSortResults(std::vector<Result>& results);
 // Params: query text, table, N. Returns: ranked results. Time: Θ(N + P + r log r).
 std::vector<Result> search(const std::string& query, const HashTable& table, int totalPapers);
 
+// Returns papers containing every distinct query term, ranked by their combined TF-IDF score.
+std::vector<Result> searchAnd(const std::string& query, const HashTable& table, int totalPapers);
+
 // Computes a number identifying the loaded papers, used to check that a saved index matches them.
-// Params: papers. Returns: djb2-style hash of all paper IDs. Time: Θ(total ID length).
 unsigned long papersFingerprint(const std::vector<Paper>& papers);
 
 // Writes the index to a text file.
