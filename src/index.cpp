@@ -1,11 +1,12 @@
 #include "index.h"
 #include <cmath>
+#include <fstream>
 
 // Turns a word into large number used to pick its bucket
 unsigned long hashWord(const std::string& word) {
-    unsigned long h = 5381;
+    unsigned long h = kHashSeed;
     for (char c : word) {
-        h = h * 33 + static_cast<unsigned char>(c);
+        h = h * kHashMultiplier + static_cast<unsigned char>(c);
     }
     return h;
 }
@@ -44,7 +45,7 @@ void resizeTable(HashTable& table) {
 
 // Adds one occurrence of a word in a paper, creating or updating its posting list
 void insertTerm(HashTable& table, const std::string& word, int paper) {
-    if (static_cast<double>(table.size) / table.bucketCount > 0.75) {
+    if (static_cast<double>(table.size) / table.bucketCount > kMaxLoadFactor) {
         resizeTable(table);
     }
     int b = static_cast<int>(hashWord(word) % table.bucketCount);
@@ -199,4 +200,109 @@ std::vector<Result> search(const std::string& query, const HashTable& table, int
     std::vector<Result> results = scorePapers(table, words, totalPapers);
     mergeSortResults(results);
     return results;
+}
+
+// Computes a number that identifies the loaded papers, used to check a saved index matches them
+unsigned long papersFingerprint(const std::vector<Paper>& papers) {
+    unsigned long h = kHashSeed;
+    for (const Paper& p : papers) {
+        for (char c : p.id) {
+            h = h * kHashMultiplier + static_cast<unsigned char>(c);
+        }
+        h = h * kHashMultiplier + '\n';
+    }
+    return h;
+}
+
+// Adds a word with its whole posting list to the table in one step
+static void addEntry(HashTable& table, const std::string& word, const std::vector<Posting>& postings) {
+    if (static_cast<double>(table.size) / table.bucketCount > kMaxLoadFactor) {
+        resizeTable(table);
+    }
+    int b = static_cast<int>(hashWord(word) % table.bucketCount);
+    TermEntry* entry = new TermEntry;
+    entry->word = word;
+    entry->postings = postings;
+    entry->next = table.buckets[b];
+    table.buckets[b] = entry;
+    table.size++;
+}
+
+// Writes the index to a text file; returns false if the file cannot be written
+bool saveIndex(const HashTable& table, const std::vector<Paper>& papers, const std::string& filename) {
+    std::ofstream out(filename);
+    if (!out) {
+        return false;
+    }
+    out << "SEARCHINDEX 1\n"
+        << papers.size() << " " << papersFingerprint(papers) << " " << table.size << "\n";
+    for (int b = 0; b < table.bucketCount; b++) {
+        for (TermEntry* e = table.buckets[b]; e != nullptr; e = e->next) {
+            out << e->word << " " << e->postings.size();
+            for (const Posting& p : e->postings) {
+                out << " " << p.paper << " " << p.count;
+            }
+            out << "\n";
+        }
+    }
+    out << "END\n";
+    return static_cast<bool>(out);
+}
+
+// Reads a saved index into the table; returns false and leaves the table unchanged if the file is missing, corrupted, or saved for different papers
+bool loadIndex(HashTable& table, const std::vector<Paper>& papers, const std::string& filename) {
+    std::ifstream in(filename);
+    if (!in) {
+        return false;
+    }
+    std::string header;
+    int version = 0;
+    long long savedPapers = -1;
+    unsigned long savedFingerprint = 0;
+    long long wordCount = -1;
+    if (!(in >> header >> version >> savedPapers >> savedFingerprint >> wordCount)) {
+        return false;
+    }
+    if (header != "SEARCHINDEX" || version != 1 || wordCount < 0 ||
+        savedPapers != (long long)papers.size() || savedFingerprint != papersFingerprint(papers)) {
+        return false;
+    }
+
+    HashTable temp;
+    initTable(temp, kDefaultBuckets);
+    bool ok = true;
+    for (long long w = 0; w < wordCount && ok; w++) {
+        std::string word;
+        long long df = 0;
+        if (!(in >> word >> df) || df < 1 || df > savedPapers || lookupTerm(temp, word) != nullptr) {
+            ok = false;
+            break;
+        }
+        std::vector<Posting> postings;
+        int previous = -1;
+        for (long long k = 0; k < df; k++) {
+            int paper = -1;
+            int count = 0;
+            if (!(in >> paper >> count) || paper <= previous || paper >= savedPapers || count < 1) {
+                ok = false;
+                break;
+            }
+            postings.push_back({paper, count});
+            previous = paper;
+        }
+        if (ok) {
+            addEntry(temp, word, postings);
+        }
+    }
+    std::string endMarker;
+    if (ok && (!(in >> endMarker) || endMarker != "END")) {
+        ok = false;
+    }
+    if (!ok) {
+        freeTable(temp);
+        return false;
+    }
+    freeTable(table);
+    table = temp;
+    return true;
 }

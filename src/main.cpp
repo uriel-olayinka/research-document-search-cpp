@@ -21,6 +21,8 @@ void printMenu() {
               << "2. Search papers by keyword\n"
               << "3. List loaded papers\n"
               << "4. Search papers by keyword (linear scan, no index)\n"
+              << "7. Save index to file\n"
+              << "8. Load saved index from file\n"
               << "0. Exit\n"
               << "Select an option: ";
 }
@@ -120,6 +122,29 @@ int main() {
             const auto results = linearSearch(query, papers);
             auto end = std::chrono::steady_clock::now();
             printResults(results, papers, std::chrono::duration<double, std::milli>(end - start).count());
+        } else if (choice == 7) {
+            std::string path;
+            std::cout << "Enter file path to save the index (e.g., data/sample_5000.idx): ";
+            if (!std::getline(std::cin, path)) break;
+            if (saveIndex(table, papers, path)) {
+                std::cout << "Saved index (" << table.size << " words) to '" << path << "'.\n";
+            } else {
+                std::cout << "Error: could not write '" << path << "'.\n";
+            }
+        } else if (choice == 8) {
+            std::string path;
+            std::cout << "Enter saved index file path (e.g., data/sample_5000.idx): ";
+            if (!std::getline(std::cin, path)) break;
+            auto start = std::chrono::steady_clock::now();
+            bool ok = loadIndex(table, papers, path);
+            auto end = std::chrono::steady_clock::now();
+            if (ok) {
+                std::cout << "Loaded saved index (" << table.size << " words) in " << std::fixed << std::setprecision(3)
+                          << std::chrono::duration<double, std::milli>(end - start).count() << " ms.\n";
+            } else {
+                std::cout << "Error: could not load '" << path
+                          << "' (missing, corrupted, or saved for different papers). Keeping the current index.\n";
+            }
         } else {
             std::cout << "Unknown option. Try again.\n";
         }

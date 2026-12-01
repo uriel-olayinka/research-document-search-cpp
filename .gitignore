@@ -47,7 +47,6 @@ cmake-build-*/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
-Makefile
 install_manifest.txt
 compile_commands.json
 
@@ -77,3 +76,7 @@ test_search
 generate_data
 test_linear
 benchmark
+test_saveload
+tmp_index_*.txt
+time_saveload
+*.idx

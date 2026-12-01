@@ -14,9 +14,32 @@ id|title|abstract|category
 
 A line is skipped and counted as a bad line if it does not have exactly four fields or has an empty ID or title. A trailing `|` with an empty category (for example, `id|title|abstract|`) also counts as a bad line. Empty lines are ignored.
 
-The course dataset has not been provided yet, so `data/` contains synthetic sample files.
+### Dataset
+
+All data is synthetic and was created by the team with `tools/generate_data.cpp` (fixed seed 42), because the course dataset was not provided. No third-party data or licenses apply. Each paper has a 3–5 word title and a 20–40 word abstract drawn from a 74-word vocabulary (60 computer-science terms and 14 common filler words), about 34 words per paper on average.
+
+| File | Papers | Purpose |
+|---|---|---|
+| `data/sample_small.txt` | 10 | Hand-checkable results |
+| `data/malformed.txt` | 3 valid, 5 invalid lines | Loader error handling |
+| `data/empty.txt` | 0 | Empty input |
+| `data/sample_5000.txt` | 5,000 | Default data and larger tests |
+| `data/sample_50000.txt` | 50,000 | Benchmark (generate with `make data`) |
 
 ## Build
+
+### Using make (macOS / Linux)
+
+```bash
+make            # build ./searchengine
+make test       # build and run all unit tests
+make tools      # build the benchmark and data tools
+make data       # generate data/sample_50000.txt
+make bench      # regenerate every file in results/
+make clean      # remove compiled files
+```
+
+If `make` is not available (for example on Windows), use the g++ commands below.
 
 Run from the project root. On macOS or Linux:
 
@@ -44,11 +67,11 @@ Completed:
 - Command-line menu: load a file, search, list loaded papers
 - Sample data, a synthetic data generator, and unit tests
 - Menu option to choose between the indexed and linear search
+- Saving and loading the index to a file
 
 In progress:
 - AND queries (return only papers containing every query word)
 - Trie-based autocomplete
-- Saving and loading the index to a file
 
 ## Known Limitations
 
@@ -56,7 +79,7 @@ In progress:
 - Multi-word queries use OR matching: a paper is returned if it matches at least one query term.
 - Stop words are not removed from documents or queries.
 - The included paper records are synthetic because the course dataset has not been provided.
-- The index is rebuilt each time the program runs; it is not saved to disk.
+- The index is rebuilt whenever a data file is loaded, unless a saved index is loaded with menu option 8. Saved indexes are text files and are only accepted for the exact papers they were saved with.
 - Input fields cannot contain an escaped `|` character.
 - The benchmark always writes its per-query table to `results/per_query.csv`, so running it on another data file overwrites the saved results (restore them with `git checkout -- results/`).
 
@@ -64,7 +87,7 @@ In progress:
 
 ### Unit tests
 
-Four test programs in `tests/` check the core functions directly. Each prints `PASS` or `FAIL` for every check. Run from the project root.
+Five test programs in `tests/` check the core functions directly. Each prints `PASS` or `FAIL` for every check. Run from the project root.
 
 On macOS or Linux:
 
@@ -77,11 +100,13 @@ g++ -std=c++17 -Wall -Isrc src/index.cpp src/loader.cpp tests/test_search.cpp -o
 ./test_search
 g++ -std=c++17 -Wall -Isrc src/index.cpp src/loader.cpp src/linear.cpp tests/test_linear.cpp -o test_linear
 ./test_linear
+g++ -std=c++17 -Wall -Isrc src/index.cpp src/loader.cpp tests/test_saveload.cpp -o test_saveload
+./test_saveload
 ```
 
 On Windows PowerShell, use the same commands with `.exe` output names (for example `-o test_hash.exe`, then `.\test_hash.exe`).
 
-Expected: 7 checks pass in `test_hash`, 10 in `test_index`, 9 in `test_search`, and 22 in `test_linear` (which checks that the indexed and linear searches return identical results).
+Expected: 7 checks pass in `test_hash`, 10 in `test_index`, 9 in `test_search`, 22 in `test_linear` (which checks that the indexed and linear searches return identical results), and 15 in `test_saveload`.
 
 ### Menu tests
 
@@ -100,11 +125,30 @@ Expected results were determined by inspecting the test files and applying the d
 
 One design issue checked was how an empty search query behaves: it returns zero results without a separate explanation in the interface. The test confirmed this behavior, and it is documented in the boundary case above. No unresolved failures were observed in the cases tested.
 
+## Complexity
+
+N = number of papers, T = total words in all titles and abstracts, V = distinct words, q = distinct query words, P = total length of the query words' posting lists, r = number of matching papers. Word length is assumed to be bounded.
+
+| Operation | Time | Extra space |
+|---|---|---|
+| Hash table insert / lookup | Θ(1) average, Θ(V) worst | — |
+| Build index (`buildIndex`) | Θ(T) average | Θ(V + T) for the index |
+| Indexed search (`search`) | Θ(N + P + r log r) | Θ(N + r) |
+| Linear-scan search (`linearSearch`) | Θ(q·T + r log r) | Θ(q·r) |
+| Merge sort of results | Θ(r log r) | Θ(r) |
+| Save / load index | Θ(V + T) | Θ(V + T) |
+
 ## Algorithm comparison (benchmark)
 
 The benchmark runs the indexed search and the linear-scan search on the same 10 queries at 1,000, 5,000, 10,000, and 50,000 papers. Before timing, it checks that both return identical results (same papers, order, and scores). It reports index build time, approximate index memory, average milliseconds per query, postings read by the indexed search, and words examined by the linear search.
 
 ### Reproducing the results
+
+To time building, saving, and loading the index:
+```bash
+g++ -std=c++17 -Wall -Wextra -O2 -Isrc src/index.cpp src/loader.cpp tools/time_saveload.cpp -o time_saveload
+./time_saveload data/sample_50000.txt results/saveload_50000.csv
+```
 
 1. Generate the 50,000-paper file (not stored in the repo because of its size). The generator uses a fixed seed, so the first 5,000 papers are identical to `data/sample_5000.txt`:
    ```bash
